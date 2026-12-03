@@ -17,9 +17,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.NightsStay
+import androidx.compose.material.icons.filled.Thunderstorm
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Icon
@@ -383,7 +385,9 @@ private fun getWeatherIcon(weatherCode: Int, isDay: Boolean): ImageVector {
         0, 1 -> if (isDay) Icons.Default.WbSunny else Icons.Default.NightsStay
         2, 3, 45, 48 -> Icons.Default.Cloud
         51, 53, 55, 61, 63, 65, 80, 81, 82 -> Icons.Default.WaterDrop
-        else -> Icons.Default.WbSunny
+        71, 73, 75, 77, 85, 86 -> Icons.Default.AcUnit
+        95, 96, 99 -> Icons.Default.Thunderstorm
+        else -> Icons.Default.Cloud
     }
 }
 

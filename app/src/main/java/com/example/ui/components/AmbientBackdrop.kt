@@ -1,6 +1,11 @@
 package com.example.ui.components
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -8,10 +13,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -30,13 +37,33 @@ fun AmbientBackdrop(
     wallpaper: WallpaperItem?,
     modifier: Modifier = Modifier
 ) {
+    val kenBurns = rememberInfiniteTransition(label = "ambient_ken_burns")
+    val kbScale by kenBurns.animateFloat(
+        initialValue = 1.0f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 26000, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "kb_scale"
+    )
+    val kbPanX by kenBurns.animateFloat(
+        initialValue = -14f,
+        targetValue = 14f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 32000, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "kb_pan_x"
+    )
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(VoidBlack)
             .testTag("ambient_backdrop_container")
     ) {
-        // Crossfade wallpaper transition
+        // Crossfade wallpaper transition with subtle living Ken Burns motion
         Crossfade(
             targetState = wallpaper?.imageUrl,
             animationSpec = tween(durationMillis = 1200),
@@ -50,7 +77,13 @@ fun AmbientBackdrop(
                         .build(),
                     contentDescription = wallpaper?.title ?: stringResource(R.string.app_name),
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = kbScale
+                            scaleY = kbScale
+                            translationX = kbPanX
+                        }
                 )
             } else {
                 // Subtle fallback procedural ambient dark gradient

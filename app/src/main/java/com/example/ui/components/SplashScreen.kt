@@ -33,11 +33,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -61,8 +68,10 @@ fun SplashScreen(
     modifier: Modifier = Modifier
 ) {
     var isVisible by remember { mutableStateOf(true) }
+    val focusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
+        runCatching { focusRequester.requestFocus() }
         delay(2600)
         isVisible = false
         delay(400)
@@ -109,11 +118,24 @@ fun SplashScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .background(VoidBlack)
+                .focusRequester(focusRequester)
+                .focusable()
+                .onKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown &&
+                        (event.key == Key.DirectionCenter ||
+                            event.key == Key.Enter ||
+                            event.key == Key.NumPadEnter ||
+                            event.key == Key.Spacebar)
+                    ) {
+                        isVisible = false
+                        onSplashFinished()
+                        true
+                    } else false
+                }
                 .clickable {
                     isVisible = false
                     onSplashFinished()
                 }
-                .focusable()
                 .testTag("animated_splash_screen")
         ) {
             val isCompactHeight = maxHeight < 480.dp

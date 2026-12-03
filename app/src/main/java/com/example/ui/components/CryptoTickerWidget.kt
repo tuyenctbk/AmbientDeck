@@ -320,7 +320,7 @@ private fun CryptoMiniCard(
                 Spacer(modifier = Modifier.width(4.dp))
 
                 // Mini Canvas Sparkline with glowing gradient underlay
-                if (ticker.sparkline.isNotEmpty()) {
+                if (ticker.sparkline.size >= 2) {
                     Canvas(modifier = Modifier.size(width = if (isCompact) 38.dp else 40.dp, height = if (isCompact) 18.dp else 20.dp)) {
                         val path = Path()
                         val stepX = size.width / (ticker.sparkline.size - 1)

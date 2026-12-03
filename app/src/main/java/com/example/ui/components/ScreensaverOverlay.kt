@@ -1,14 +1,18 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
@@ -73,8 +77,14 @@ fun ScreensaverOverlay(
     onWake: () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val focusRequester = remember { FocusRequester() }
     var activePhotoIndex by remember { mutableStateOf(0) }
     var positionCorner by remember { mutableStateOf(0) } // 0: Top-Left, 1: Top-Right, 2: Bottom-Right, 3: Bottom-Left
+
+    // Ensure TV remote keys immediately wake the screensaver
+    LaunchedEffect(Unit) {
+        runCatching { focusRequester.requestFocus() }
+    }
 
     // Auto-advance photo slideshow every 12 seconds in SLIDESHOW mode
     LaunchedEffect(style, wallpapers) {
@@ -104,6 +114,7 @@ fun ScreensaverOverlay(
         modifier = Modifier
             .fillMaxSize()
             .background(VoidBlack)
+            .focusRequester(focusRequester)
             .focusable()
             .onKeyEvent {
                 if (it.type == KeyEventType.KeyDown) {
@@ -153,91 +164,98 @@ fun ScreensaverOverlay(
             )
         }
 
-        // Floating Anti-Burn-In Clock & Weather Pod
-        val alignment = when (positionCorner) {
-            0 -> Alignment.TopStart
-            1 -> Alignment.TopEnd
-            2 -> Alignment.BottomEnd
-            else -> Alignment.BottomStart
-        }
+        // Floating Anti-Burn-In Clock & Weather Pod with smooth corner crossfade
+        AnimatedContent(
+            targetState = positionCorner,
+            transitionSpec = { fadeIn(tween(700)) togetherWith fadeOut(tween(450)) },
+            label = "screensaver_pod_corner",
+            modifier = Modifier.fillMaxSize()
+        ) { corner ->
+            val alignment = when (corner) {
+                0 -> Alignment.TopStart
+                1 -> Alignment.TopEnd
+                2 -> Alignment.BottomEnd
+                else -> Alignment.BottomStart
+            }
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(32.dp),
-            contentAlignment = alignment
-        ) {
-            Column(
+            Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Color(0x660B0E14))
-                    .padding(horizontal = 24.dp, vertical = 18.dp)
+                    .fillMaxSize()
+                    .padding(32.dp),
+                contentAlignment = alignment
             ) {
-                // Time Display
-                Row(
-                    verticalAlignment = Alignment.Bottom
+                Column(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color(0x660B0E14))
+                        .padding(horizontal = 24.dp, vertical = 18.dp)
                 ) {
-                    Text(
-                        text = currentTime,
-                        color = TextPrimary,
-                        fontSize = 54.sp,
-                        fontWeight = FontWeight.Light,
-                        letterSpacing = (-1).sp
-                    )
-                    if (currentPeriod.isNotBlank()) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = currentPeriod,
-                            color = CyanAccent,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
-                    }
-                }
-
-                Text(
-                    text = currentDate,
-                    color = TextSecondary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium
-                )
-
-                // Weather Row
-                weather?.let { w ->
-                    Spacer(modifier = Modifier.height(10.dp))
-                    val temp = if (isCelsius) w.currentTemp.toInt() else (w.currentTemp * 9 / 5 + 32).toInt()
-                    val unit = if (isCelsius) "°C" else "°F"
-                    val condName = stringResource(getWeatherConditionRes(w.weatherCode))
-
+                    // Time Display
                     Row(
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.Bottom
                     ) {
-                        Icon(
-                            imageVector = if (w.isDay) Icons.Default.WbSunny else Icons.Default.Nightlight,
-                            contentDescription = null,
-                            tint = CyanAccent,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "$temp$unit • $condName",
-                            color = TextMuted,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
+                            text = currentTime,
+                            color = TextPrimary,
+                            fontSize = 54.sp,
+                            fontWeight = FontWeight.Light,
+                            letterSpacing = (-1).sp
+                        )
+                        if (currentPeriod.isNotBlank()) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = currentPeriod,
+                                color = CyanAccent,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(bottom = 8.dp)
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = currentDate,
+                        color = TextSecondary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+
+                    // Weather Row
+                    weather?.let { w ->
+                        Spacer(modifier = Modifier.height(10.dp))
+                        val temp = if (isCelsius) w.currentTemp.toInt() else (w.currentTemp * 9 / 5 + 32).toInt()
+                        val unit = if (isCelsius) "°C" else "°F"
+                        val condName = stringResource(getWeatherConditionRes(w.weatherCode))
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = if (w.isDay) Icons.Default.WbSunny else Icons.Default.Nightlight,
+                                contentDescription = null,
+                                tint = CyanAccent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "$temp$unit • $condName",
+                                color = TextMuted,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+
+                    // Photo Attribution Watermark in Slideshow Mode
+                    if (style == ScreensaverStyle.SLIDESHOW && displayPhoto != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = displayPhoto.title + " • " + displayPhoto.author,
+                            color = TextMuted.copy(alpha = 0.7f),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Normal
                         )
                     }
-                }
-
-                // Photo Attribution Watermark in Slideshow Mode
-                if (style == ScreensaverStyle.SLIDESHOW && displayPhoto != null) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = displayPhoto.title + " • " + displayPhoto.author,
-                        color = TextMuted.copy(alpha = 0.7f),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Normal
-                    )
                 }
             }
         }

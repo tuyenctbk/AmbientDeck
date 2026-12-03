@@ -147,4 +147,31 @@ class ExampleRobolectricTest {
         vm.dismissPrompt()
         assertNull(vm.uiState.value.pendingPrompt)
     }
+
+    @Test
+    fun `verify settings preferences persist and restore user configuration`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = com.example.data.manager.SettingsPreferences(context)
+        val customSettings = com.example.data.model.DeckSettings(
+            layoutMode = com.example.data.model.LayoutMode.GRID,
+            selectedCity = DefaultLocations.TOKYO,
+            isCelsius = false,
+            isMph = true,
+            isAltitudeFeet = false,
+            showWeather = true,
+            showCrypto = false,
+            showRadar = true,
+            showHistory = false,
+            showClock = true,
+            landscapeCollection = com.example.data.model.LandscapeCollection.NORDIC_AURORA,
+            wallpaperIntervalSec = 180,
+            burnInShiftEnabled = false,
+            screensaverTimeoutSec = 300,
+            screensaverStyle = com.example.data.model.ScreensaverStyle.DIM_CLOCK
+        )
+        prefs.save(customSettings)
+
+        val restored = prefs.load()
+        assertEquals(customSettings, restored)
+    }
 }

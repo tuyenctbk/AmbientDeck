@@ -230,7 +230,13 @@ class AmbientDeckRepository {
                 }
             }
 
-            parsedFlights.take(16)
+            parsedFlights
+                .sortedBy { flight ->
+                    val dLat = flight.latitude - latitude
+                    val dLon = (flight.longitude - longitude) * kotlin.math.cos(Math.toRadians(latitude))
+                    dLat * dLat + dLon * dLon
+                }
+                .take(16)
         } catch (e: Exception) {
             emptyList()
         }

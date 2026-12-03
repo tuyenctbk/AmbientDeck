@@ -4,8 +4,11 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -83,7 +86,8 @@ fun HistoryWidget(
         ),
         label = "history_focus_scale"
     )
-    val currentItem = historyItems.getOrNull(activeIndex)
+    val safeIndex = if (historyItems.isEmpty()) 0 else activeIndex.coerceIn(0, historyItems.lastIndex)
+    val currentItem = historyItems.getOrNull(safeIndex)
 
     BoxWithConstraints(
         modifier = modifier
@@ -167,7 +171,7 @@ fun HistoryWidget(
                     // Item index pill
                     if (historyItems.isNotEmpty()) {
                         Text(
-                            text = stringResource(R.string.history_count_format, activeIndex + 1, historyItems.size),
+                            text = stringResource(R.string.history_count_format, safeIndex + 1, historyItems.size),
                             color = TextMuted,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium
@@ -178,10 +182,13 @@ fun HistoryWidget(
 
             Spacer(modifier = Modifier.height(if (isShort || isCompact) 4.dp else 10.dp))
 
-            // Animated Event content
+            // Animated Event content with smooth vertical slide + fade
             AnimatedContent(
                 targetState = currentItem,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                transitionSpec = {
+                    (fadeIn(tween(340)) + slideInVertically(tween(340)) { it / 6 })
+                        .togetherWith(fadeOut(tween(200)) + slideOutVertically(tween(200)) { -it / 6 })
+                },
                 label = "history_event_transition"
             ) { item ->
                 if (item != null) {

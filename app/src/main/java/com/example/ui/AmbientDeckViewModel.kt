@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.manager.EngagementManager
 import com.example.data.manager.PromptType
+import com.example.data.manager.SettingsPreferences
 import com.example.data.manager.UsageStats
 import com.example.data.model.ArtCategory
 import com.example.data.model.CryptoTicker
@@ -18,6 +19,8 @@ import com.example.data.model.WallpaperItem
 import com.example.data.model.WeatherData
 import com.example.data.repository.AmbientDeckRepository
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -94,7 +97,10 @@ class AmbientDeckViewModel(
     private var clockJob: Job? = null
     private var dataPollingJob: Job? = null
     private var wallpaperJob: Job? = null
+    private var refreshJob: Job? = null
+    private var voiceAutoDismissJob: Job? = null
     private var engagementManager: EngagementManager? = null
+    private var settingsPrefs: SettingsPreferences? = null
     private var lastUserActivityMs: Long = System.currentTimeMillis()
     private var screensaverJob: Job? = null
 
@@ -132,19 +138,44 @@ class AmbientDeckViewModel(
         _uiState.update { it.copy(isScreensaverActive = active) }
     }
 
+    fun initSettings(context: Context) {
+        if (settingsPrefs != null) return
+        val prefs = SettingsPreferences(context)
+        settingsPrefs = prefs
+        val loaded = prefs.load()
+        val previous = _uiState.value.settings
+        _uiState.update { it.copy(settings = loaded) }
+        if (loaded.landscapeCollection != previous.landscapeCollection) {
+            loadLandscapeCollection(loaded.landscapeCollection)
+        }
+        if (loaded.selectedCity != previous.selectedCity) {
+            refreshAllData(clearCityData = true)
+        }
+        if (loaded.wallpaperIntervalSec != previous.wallpaperIntervalSec) {
+            startWallpaperRotation()
+        }
+        if (loaded.screensaverTimeoutSec != previous.screensaverTimeoutSec) {
+            startScreensaverInactivityLoop()
+        }
+    }
+
+    private fun updateSettings(transform: (DeckSettings) -> DeckSettings) {
+        _uiState.update { current ->
+            val updated = transform(current.settings)
+            settingsPrefs?.save(updated)
+            current.copy(settings = updated)
+        }
+    }
+
     fun onSelectScreensaverTimeout(seconds: Int) {
         engagementManager?.recordInteraction()
-        _uiState.update { current ->
-            current.copy(settings = current.settings.copy(screensaverTimeoutSec = seconds))
-        }
+        updateSettings { it.copy(screensaverTimeoutSec = seconds) }
         startScreensaverInactivityLoop()
     }
 
     fun onSelectScreensaverStyle(style: ScreensaverStyle) {
         engagementManager?.recordInteraction()
-        _uiState.update { current ->
-            current.copy(settings = current.settings.copy(screensaverStyle = style))
-        }
+        updateSettings { it.copy(screensaverStyle = style) }
     }
 
     private fun startScreensaverInactivityLoop() {
@@ -152,8 +183,15 @@ class AmbientDeckViewModel(
         screensaverJob = viewModelScope.launch {
             while (isActive) {
                 delay(5000L)
-                val timeoutSec = _uiState.value.settings.screensaverTimeoutSec
-                if (timeoutSec > 0 && !_uiState.value.isScreensaverActive) {
+                val state = _uiState.value
+                val timeoutSec = state.settings.screensaverTimeoutSec
+                val canActivate = timeoutSec > 0 &&
+                    !state.isScreensaverActive &&
+                    !state.showSplash &&
+                    !state.isVoiceOverlayOpen &&
+                    !state.isSettingsOpen &&
+                    !state.isArtGalleryOpen
+                if (canActivate) {
                     val inactiveDurationMs = System.currentTimeMillis() - lastUserActivityMs
                     if (inactiveDurationMs >= timeoutSec * 1000L) {
                         _uiState.update { it.copy(isScreensaverActive = true) }
@@ -168,12 +206,14 @@ class AmbientDeckViewModel(
             _uiState.update { it.copy(isFetchingArt = true) }
             val list = repository.fetchLandscapeCollection(collection)
             _uiState.update { current ->
+                val updatedSettings = current.settings.copy(landscapeCollection = collection)
+                settingsPrefs?.save(updatedSettings)
                 current.copy(
                     isFetchingArt = false,
                     wallpapers = list,
                     wallpaperIndex = 0,
                     currentWallpaper = list.firstOrNull(),
-                    settings = current.settings.copy(landscapeCollection = collection)
+                    settings = updatedSettings
                 )
             }
         }
@@ -226,9 +266,7 @@ class AmbientDeckViewModel(
 
     fun onSelectWallpaperInterval(seconds: Int) {
         engagementManager?.recordInteraction()
-        _uiState.update { current ->
-            current.copy(settings = current.settings.copy(wallpaperIntervalSec = seconds))
-        }
+        updateSettings { it.copy(wallpaperIntervalSec = seconds) }
         startWallpaperRotation()
     }
 
@@ -353,29 +391,46 @@ class AmbientDeckViewModel(
         }
     }
 
-    fun refreshAllData() {
+    fun refreshAllData(clearCityData: Boolean = false) {
         engagementManager?.recordInteraction()
-        viewModelScope.launch {
-            _uiState.update { it.copy(isRefreshing = true) }
-            val city = _uiState.value.settings.selectedCity
-
-            val weather = repository.fetchWeather(city.latitude, city.longitude)
-            val crypto = repository.fetchCryptoTickers()
-            val flights = repository.fetchOverheadFlights(city.latitude, city.longitude)
-            val history = repository.fetchTodayInHistory()
-
-            val timeStamp = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())
-
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             _uiState.update { current ->
                 current.copy(
-                    isLoading = false,
-                    isRefreshing = false,
-                    weather = weather,
-                    cryptoTickers = crypto,
-                    flights = flights,
-                    historyItems = history,
-                    lastUpdatedTime = timeStamp
+                    isRefreshing = true,
+                    weather = if (clearCityData) null else current.weather,
+                    flights = if (clearCityData) emptyList() else current.flights
                 )
+            }
+            val city = _uiState.value.settings.selectedCity
+
+            coroutineScope {
+                val weatherDef = async { repository.fetchWeather(city.latitude, city.longitude) }
+                val cryptoDef = async { repository.fetchCryptoTickers() }
+                val flightsDef = async { repository.fetchOverheadFlights(city.latitude, city.longitude) }
+                val historyDef = async { repository.fetchTodayInHistory() }
+
+                val weather = weatherDef.await()
+                val crypto = cryptoDef.await()
+                val flights = flightsDef.await()
+                val history = historyDef.await()
+
+                val timeStamp = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())
+
+                _uiState.update { current ->
+                    val mergedHistory = if (history.isNotEmpty()) history else current.historyItems
+                    val safeHistoryIdx = if (mergedHistory.isEmpty()) 0 else current.activeHistoryIndex.coerceIn(0, mergedHistory.lastIndex)
+                    current.copy(
+                        isLoading = false,
+                        isRefreshing = false,
+                        weather = weather ?: current.weather,
+                        cryptoTickers = if (crypto.isNotEmpty()) crypto else current.cryptoTickers,
+                        flights = if (flights.isNotEmpty() || clearCityData) flights else current.flights,
+                        historyItems = mergedHistory,
+                        activeHistoryIndex = safeHistoryIdx,
+                        lastUpdatedTime = timeStamp
+                    )
+                }
             }
         }
     }
@@ -383,110 +438,82 @@ class AmbientDeckViewModel(
     private suspend fun pollWeather() {
         val city = _uiState.value.settings.selectedCity
         val weather = repository.fetchWeather(city.latitude, city.longitude)
-        _uiState.update { it.copy(weather = weather) }
+        if (weather != null) {
+            _uiState.update { it.copy(weather = weather) }
+        }
     }
 
     private suspend fun pollCrypto() {
         val crypto = repository.fetchCryptoTickers()
-        _uiState.update { it.copy(cryptoTickers = crypto) }
+        if (crypto.isNotEmpty()) {
+            _uiState.update { it.copy(cryptoTickers = crypto) }
+        }
     }
 
     private suspend fun pollFlights() {
         val city = _uiState.value.settings.selectedCity
         val flights = repository.fetchOverheadFlights(city.latitude, city.longitude)
-        _uiState.update { it.copy(flights = flights) }
+        if (flights.isNotEmpty()) {
+            _uiState.update { it.copy(flights = flights) }
+        }
     }
 
     fun onSelectLocation(preset: LocationPreset) {
         engagementManager?.recordInteraction()
-        _uiState.update { current ->
-            current.copy(
-                settings = current.settings.copy(selectedCity = preset)
-            )
-        }
-        refreshAllData()
+        updateSettings { it.copy(selectedCity = preset) }
+        refreshAllData(clearCityData = true)
     }
 
     fun onSelectCustomLocation(name: String, lat: Double, lon: Double) {
         engagementManager?.recordInteraction()
         val customPreset = LocationPreset("custom", name, "Custom", lat, lon)
-        _uiState.update { current ->
-            current.copy(
-                settings = current.settings.copy(selectedCity = customPreset)
-            )
-        }
-        refreshAllData()
+        updateSettings { it.copy(selectedCity = customPreset) }
+        refreshAllData(clearCityData = true)
     }
 
     fun onSelectLayoutMode(mode: LayoutMode) {
         engagementManager?.recordInteraction()
-        _uiState.update { current ->
-            current.copy(
-                settings = current.settings.copy(layoutMode = mode)
-            )
-        }
+        updateSettings { it.copy(layoutMode = mode) }
     }
 
     fun onSelectArtCategory(category: ArtCategory) {
         engagementManager?.recordInteraction()
-        _uiState.update { current ->
-            current.copy(
-                settings = current.settings.copy(artCategory = category)
-            )
-        }
+        updateSettings { it.copy(artCategory = category) }
         loadWallpapers(category)
         startWallpaperRotation()
     }
 
     fun onToggleWidget(widgetType: WidgetToggleType) {
         engagementManager?.recordInteraction()
-        _uiState.update { current ->
-            val settings = current.settings
-            val updated = when (widgetType) {
+        updateSettings { settings ->
+            when (widgetType) {
                 WidgetToggleType.WEATHER -> settings.copy(showWeather = !settings.showWeather)
                 WidgetToggleType.CRYPTO -> settings.copy(showCrypto = !settings.showCrypto)
                 WidgetToggleType.RADAR -> settings.copy(showRadar = !settings.showRadar)
                 WidgetToggleType.HISTORY -> settings.copy(showHistory = !settings.showHistory)
                 WidgetToggleType.CLOCK -> settings.copy(showClock = !settings.showClock)
             }
-            current.copy(settings = updated)
         }
     }
 
     fun onToggleTempUnit() {
         engagementManager?.recordInteraction()
-        _uiState.update { current ->
-            current.copy(
-                settings = current.settings.copy(isCelsius = !current.settings.isCelsius)
-            )
-        }
+        updateSettings { it.copy(isCelsius = !it.isCelsius) }
     }
 
     fun onToggleSpeedUnit() {
         engagementManager?.recordInteraction()
-        _uiState.update { current ->
-            current.copy(
-                settings = current.settings.copy(isMph = !current.settings.isMph)
-            )
-        }
+        updateSettings { it.copy(isMph = !it.isMph) }
     }
 
     fun onToggleAltitudeUnit() {
         engagementManager?.recordInteraction()
-        _uiState.update { current ->
-            current.copy(
-                settings = current.settings.copy(isAltitudeFeet = !current.settings.isAltitudeFeet)
-            )
-        }
+        updateSettings { it.copy(isAltitudeFeet = !it.isAltitudeFeet) }
     }
 
     fun onToggleBurnInProtection() {
         engagementManager?.recordInteraction()
-        _uiState.update { current ->
-            current.copy(
-                settings = current.settings.copy(burnInShiftEnabled = !current.settings.burnInShiftEnabled)
-            )
-        }
+        updateSettings { it.copy(burnInShiftEnabled = !it.burnInShiftEnabled) }
     }
 
     fun onInspectWidget(widget: InspectWidgetType?) {
@@ -534,7 +561,14 @@ class AmbientDeckViewModel(
 
     private fun checkAutoPrompt() {
         val state = _uiState.value
-        val isBusy = state.isSettingsOpen || state.inspectedWidget != null || state.showSplash || state.showPrivacyPolicy || state.pendingPrompt != null
+        val isBusy = state.isSettingsOpen ||
+            state.inspectedWidget != null ||
+            state.showSplash ||
+            state.showPrivacyPolicy ||
+            state.pendingPrompt != null ||
+            state.isArtGalleryOpen ||
+            state.isVoiceOverlayOpen ||
+            state.isScreensaverActive
         val prompt = engagementManager?.checkPendingPrompt(currentVersionCode = com.example.BuildConfig.VERSION_CODE, isUserBusy = isBusy)
         if (prompt != null) {
             _uiState.update { it.copy(pendingPrompt = prompt) }
@@ -605,8 +639,9 @@ class AmbientDeckViewModel(
 
     fun onToggleVoiceOverlay(open: Boolean) {
         onUserActivity()
+        voiceAutoDismissJob?.cancel()
         if (open) engagementManager?.recordInteraction()
-        _uiState.update { it.copy(isVoiceOverlayOpen = open, voiceState = if (open) VoiceState.Idle else VoiceState.Idle) }
+        _uiState.update { it.copy(isVoiceOverlayOpen = open, voiceState = VoiceState.Idle) }
         if (!open) {
             voiceCommandManager?.stopListening()
         }
@@ -614,6 +649,7 @@ class AmbientDeckViewModel(
 
     fun startVoiceListening() {
         onUserActivity()
+        voiceAutoDismissJob?.cancel()
         engagementManager?.recordInteraction()
         _uiState.update { it.copy(isVoiceOverlayOpen = true, voiceState = VoiceState.Listening, voiceRmsDb = 0f) }
         voiceCommandManager?.startListening(
@@ -655,24 +691,24 @@ class AmbientDeckViewModel(
 
         when (result.action) {
             VoiceAction.TOGGLE_WEATHER -> onToggleWidget(WidgetToggleType.WEATHER)
-            VoiceAction.SHOW_WEATHER -> _uiState.update { it.copy(settings = it.settings.copy(showWeather = true)) }
-            VoiceAction.HIDE_WEATHER -> _uiState.update { it.copy(settings = it.settings.copy(showWeather = false)) }
+            VoiceAction.SHOW_WEATHER -> updateSettings { it.copy(showWeather = true) }
+            VoiceAction.HIDE_WEATHER -> updateSettings { it.copy(showWeather = false) }
 
             VoiceAction.TOGGLE_CRYPTO -> onToggleWidget(WidgetToggleType.CRYPTO)
-            VoiceAction.SHOW_CRYPTO -> _uiState.update { it.copy(settings = it.settings.copy(showCrypto = true)) }
-            VoiceAction.HIDE_CRYPTO -> _uiState.update { it.copy(settings = it.settings.copy(showCrypto = false)) }
+            VoiceAction.SHOW_CRYPTO -> updateSettings { it.copy(showCrypto = true) }
+            VoiceAction.HIDE_CRYPTO -> updateSettings { it.copy(showCrypto = false) }
 
             VoiceAction.TOGGLE_RADAR -> onToggleWidget(WidgetToggleType.RADAR)
-            VoiceAction.SHOW_RADAR -> _uiState.update { it.copy(settings = it.settings.copy(showRadar = true)) }
-            VoiceAction.HIDE_RADAR -> _uiState.update { it.copy(settings = it.settings.copy(showRadar = false)) }
+            VoiceAction.SHOW_RADAR -> updateSettings { it.copy(showRadar = true) }
+            VoiceAction.HIDE_RADAR -> updateSettings { it.copy(showRadar = false) }
 
             VoiceAction.TOGGLE_HISTORY -> onToggleWidget(WidgetToggleType.HISTORY)
-            VoiceAction.SHOW_HISTORY -> _uiState.update { it.copy(settings = it.settings.copy(showHistory = true)) }
-            VoiceAction.HIDE_HISTORY -> _uiState.update { it.copy(settings = it.settings.copy(showHistory = false)) }
+            VoiceAction.SHOW_HISTORY -> updateSettings { it.copy(showHistory = true) }
+            VoiceAction.HIDE_HISTORY -> updateSettings { it.copy(showHistory = false) }
 
             VoiceAction.TOGGLE_CLOCK -> onToggleWidget(WidgetToggleType.CLOCK)
-            VoiceAction.SHOW_CLOCK -> _uiState.update { it.copy(settings = it.settings.copy(showClock = true)) }
-            VoiceAction.HIDE_CLOCK -> _uiState.update { it.copy(settings = it.settings.copy(showClock = false)) }
+            VoiceAction.SHOW_CLOCK -> updateSettings { it.copy(showClock = true) }
+            VoiceAction.HIDE_CLOCK -> updateSettings { it.copy(showClock = false) }
 
             VoiceAction.SET_COLLECTION_MOUNTAINS,
             VoiceAction.SET_COLLECTION_COASTAL,
@@ -712,7 +748,8 @@ class AmbientDeckViewModel(
         }
 
         // Auto dismiss voice overlay after brief success confirmation
-        viewModelScope.launch {
+        voiceAutoDismissJob?.cancel()
+        voiceAutoDismissJob = viewModelScope.launch {
             delay(2800L)
             if (_uiState.value.isVoiceOverlayOpen && _uiState.value.voiceState is VoiceState.Success) {
                 _uiState.update { it.copy(isVoiceOverlayOpen = false, voiceState = VoiceState.Idle) }

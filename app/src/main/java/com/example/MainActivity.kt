@@ -27,6 +27,8 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
 
+        // Restore persisted user settings before rendering
+        viewModel.initSettings(this.applicationContext)
         // Initialize smart engagement manager (updates, rate, share)
         viewModel.initEngagement(this.applicationContext)
         // Initialize voice commands manager

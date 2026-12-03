@@ -286,10 +286,23 @@ fun FlightRadarWidget(
                             strokeWidth = 1f
                         )
 
-                        // Rotating Radar Beam / Sweep Line
+                        // Rotating Radar Beam with realistic phosphor sweep trail wedge
+                        rotate(degrees = sweepAngle, pivot = center) {
+                            drawCircle(
+                                brush = Brush.sweepGradient(
+                                    0.0f to Color.Transparent,
+                                    0.78f to Color.Transparent,
+                                    0.94f to EmeraldGreen.copy(alpha = 0.14f),
+                                    1.0f to EmeraldGreen.copy(alpha = 0.42f),
+                                    center = center
+                                ),
+                                radius = radius * 0.95f,
+                                center = center
+                            )
+                        }
                         val sweepRad = Math.toRadians(sweepAngle.toDouble())
-                        val endX = center.x + radius * cos(sweepRad).toFloat()
-                        val endY = center.y + radius * sin(sweepRad).toFloat()
+                        val endX = center.x + radius * 0.95f * cos(sweepRad).toFloat()
+                        val endY = center.y + radius * 0.95f * sin(sweepRad).toFloat()
                         drawLine(
                             brush = Brush.linearGradient(
                                 colors = listOf(Color.Transparent, EmeraldGreen),
@@ -314,23 +327,31 @@ fun FlightRadarWidget(
                             center = center
                         )
 
-                        // Plot Live Aircraft
-                        val maxDelta = 1.3
-                        flights.take(8).forEach { flight ->
-                            val dx = (((flight.longitude - centerLon) / maxDelta) * (radius * 0.85f)).toFloat()
-                            val dy = (-((flight.latitude - centerLat) / maxDelta) * (radius * 0.85f)).toFloat()
-                            val planeX = (center.x + dx).coerceIn(4f, size.width - 4f)
-                            val planeY = (center.y + dy).coerceIn(4f, size.height - 4f)
+                        // Plot Live Aircraft (clamped strictly inside circular radar scope)
+                        val maxLatDelta = 1.3
+                        val maxLonDelta = 1.3 * 1.3
+                        val maxPlotRadius = radius * 0.86f
+                        flights.take(8).forEachIndexed { idx, flight ->
+                            val rawDx = (((flight.longitude - centerLon) / maxLonDelta) * maxPlotRadius).toFloat()
+                            val rawDy = (-((flight.latitude - centerLat) / maxLatDelta) * maxPlotRadius).toFloat()
+                            val dist = kotlin.math.hypot(rawDx.toDouble(), rawDy.toDouble()).toFloat()
+                            val scale = if (dist > maxPlotRadius && dist > 0f) maxPlotRadius / dist else 1f
+                            val planeX = center.x + rawDx * scale
+                            val planeY = center.y + rawDy * scale
+
+                            val isNearest = idx == 0
+                            val blipColor = if (isNearest) CyanAccent else EmeraldGreen
+                            val auraRadius = if (isNearest) 5.5f + sonarPing * 3.5f else 6f
 
                             // Aircraft aura and dot blip
                             drawCircle(
-                                color = EmeraldGreen.copy(alpha = 0.35f),
-                                radius = 6f,
+                                color = blipColor.copy(alpha = if (isNearest) (1f - sonarPing) * 0.55f + 0.15f else 0.35f),
+                                radius = auraRadius,
                                 center = Offset(planeX, planeY)
                             )
                             drawCircle(
-                                color = EmeraldGreen,
-                                radius = 3f,
+                                color = blipColor,
+                                radius = if (isNearest) 3.5f else 2.8f,
                                 center = Offset(planeX, planeY)
                             )
                         }

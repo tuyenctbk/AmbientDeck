@@ -3,6 +3,7 @@ package com.example.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -134,11 +135,21 @@ fun AmbientDeckScreen(
         // 1. Ambient 4K Artwork Canvas
         AmbientBackdrop(wallpaper = uiState.currentWallpaper)
 
-        // 2. Responsive Dashboard with Burn-In Mitigation Offset Layer
+        // 2. Responsive Dashboard with Smooth Animated Burn-In Mitigation Offset Layer
+        val animatedShiftX by animateDpAsState(
+            targetValue = uiState.pixelShiftX.dp,
+            animationSpec = tween(durationMillis = 1800),
+            label = "burn_in_shift_x"
+        )
+        val animatedShiftY by animateDpAsState(
+            targetValue = uiState.pixelShiftY.dp,
+            animationSpec = tween(durationMillis = 1800),
+            label = "burn_in_shift_y"
+        )
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .offset(x = uiState.pixelShiftX.dp, y = uiState.pixelShiftY.dp)
+                .offset(x = animatedShiftX, y = animatedShiftY)
                 .safeDrawingPadding()
         ) {
             val isLandscapePhone = maxWidth >= 580.dp && maxHeight < 500.dp
@@ -314,8 +325,13 @@ fun AmbientDeckScreen(
             )
         }
 
-        // 8. Screensaver Overlay
-        if (uiState.isScreensaverActive) {
+        // 8. Screensaver Overlay (with smooth cinematic fade transition)
+        AnimatedVisibility(
+            visible = uiState.isScreensaverActive,
+            enter = fadeIn(animationSpec = tween(600)),
+            exit = fadeOut(animationSpec = tween(350)),
+            modifier = Modifier.fillMaxSize()
+        ) {
             ScreensaverOverlay(
                 style = uiState.settings.screensaverStyle,
                 currentWallpaper = uiState.currentWallpaper,
@@ -524,11 +540,79 @@ private fun GridLayout(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
     ) {
+        val showTopRow = uiState.settings.showClock || uiState.settings.showWeather
+        val showMidRow = uiState.settings.showRadar || uiState.settings.showHistory
+
         if (isWide) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(rowSpacing),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            if (showTopRow) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(rowSpacing),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (uiState.settings.showClock) {
+                        ClockWidget(
+                            currentTime = uiState.currentTime,
+                            currentSeconds = uiState.currentSeconds,
+                            currentPeriod = uiState.currentPeriod,
+                            currentDate = uiState.currentDate,
+                            settings = uiState.settings,
+                            lastUpdatedTime = uiState.lastUpdatedTime,
+                            isRefreshing = uiState.isRefreshing,
+                            onOpenSettings = { viewModel.onToggleSettings(true) },
+                            onManualRefresh = { viewModel.refreshAllData() },
+                            isShort = isShort,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    if (uiState.settings.showWeather) {
+                        WeatherAqiWidget(
+                            weather = uiState.weather,
+                            isCelsius = uiState.settings.isCelsius,
+                            isMph = uiState.settings.isMph,
+                            onInspect = { viewModel.onInspectWidget(InspectWidgetType.WEATHER) },
+                            isShort = isShort,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(rowSpacing))
+            }
+
+            if (showMidRow) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(rowSpacing),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (uiState.settings.showRadar) {
+                        FlightRadarWidget(
+                            flights = uiState.flights,
+                            centerLat = uiState.settings.selectedCity.latitude,
+                            centerLon = uiState.settings.selectedCity.longitude,
+                            isAltitudeFeet = uiState.settings.isAltitudeFeet,
+                            isKnots = !uiState.settings.isMph,
+                            onInspect = { viewModel.onInspectWidget(InspectWidgetType.RADAR) },
+                            isShort = isShort,
+                            modifier = Modifier.weight(1.2f)
+                        )
+                    }
+
+                    if (uiState.settings.showHistory) {
+                        HistoryWidget(
+                            historyItems = uiState.historyItems,
+                            activeIndex = uiState.activeHistoryIndex,
+                            onNext = { viewModel.nextHistoryItem() },
+                            onPrev = { viewModel.prevHistoryItem() },
+                            onInspect = { viewModel.onInspectWidget(InspectWidgetType.HISTORY) },
+                            isShort = isShort,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(rowSpacing))
+            }
+        } else {
+            if (uiState.settings.showClock) {
                 ClockWidget(
                     currentTime = uiState.currentTime,
                     currentSeconds = uiState.currentSeconds,
@@ -540,25 +624,24 @@ private fun GridLayout(
                     onOpenSettings = { viewModel.onToggleSettings(true) },
                     onManualRefresh = { viewModel.refreshAllData() },
                     isShort = isShort,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.fillMaxWidth()
                 )
+                Spacer(modifier = Modifier.height(rowSpacing))
+            }
 
+            if (uiState.settings.showWeather) {
                 WeatherAqiWidget(
                     weather = uiState.weather,
                     isCelsius = uiState.settings.isCelsius,
                     isMph = uiState.settings.isMph,
                     onInspect = { viewModel.onInspectWidget(InspectWidgetType.WEATHER) },
                     isShort = isShort,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.fillMaxWidth()
                 )
+                Spacer(modifier = Modifier.height(rowSpacing))
             }
 
-            Spacer(modifier = Modifier.height(rowSpacing))
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(rowSpacing),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            if (uiState.settings.showRadar) {
                 FlightRadarWidget(
                     flights = uiState.flights,
                     centerLat = uiState.settings.selectedCity.latitude,
@@ -567,9 +650,12 @@ private fun GridLayout(
                     isKnots = !uiState.settings.isMph,
                     onInspect = { viewModel.onInspectWidget(InspectWidgetType.RADAR) },
                     isShort = isShort,
-                    modifier = Modifier.weight(1.2f)
+                    modifier = Modifier.fillMaxWidth()
                 )
+                Spacer(modifier = Modifier.height(rowSpacing))
+            }
 
+            if (uiState.settings.showHistory) {
                 HistoryWidget(
                     historyItems = uiState.historyItems,
                     activeIndex = uiState.activeHistoryIndex,
@@ -577,70 +663,21 @@ private fun GridLayout(
                     onPrev = { viewModel.prevHistoryItem() },
                     onInspect = { viewModel.onInspectWidget(InspectWidgetType.HISTORY) },
                     isShort = isShort,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.fillMaxWidth()
                 )
+                Spacer(modifier = Modifier.height(rowSpacing))
             }
-        } else {
-            ClockWidget(
-                currentTime = uiState.currentTime,
-                currentSeconds = uiState.currentSeconds,
-                currentPeriod = uiState.currentPeriod,
-                currentDate = uiState.currentDate,
-                settings = uiState.settings,
-                lastUpdatedTime = uiState.lastUpdatedTime,
-                isRefreshing = uiState.isRefreshing,
-                onOpenSettings = { viewModel.onToggleSettings(true) },
-                onManualRefresh = { viewModel.refreshAllData() },
-                isShort = isShort,
-                modifier = Modifier.fillMaxWidth()
-            )
+        }
 
-            Spacer(modifier = Modifier.height(rowSpacing))
-
-            WeatherAqiWidget(
-                weather = uiState.weather,
-                isCelsius = uiState.settings.isCelsius,
-                isMph = uiState.settings.isMph,
-                onInspect = { viewModel.onInspectWidget(InspectWidgetType.WEATHER) },
-                isShort = isShort,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(modifier = Modifier.height(rowSpacing))
-
-            FlightRadarWidget(
-                flights = uiState.flights,
-                centerLat = uiState.settings.selectedCity.latitude,
-                centerLon = uiState.settings.selectedCity.longitude,
-                isAltitudeFeet = uiState.settings.isAltitudeFeet,
-                isKnots = !uiState.settings.isMph,
-                onInspect = { viewModel.onInspectWidget(InspectWidgetType.RADAR) },
-                isShort = isShort,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(modifier = Modifier.height(rowSpacing))
-
-            HistoryWidget(
-                historyItems = uiState.historyItems,
-                activeIndex = uiState.activeHistoryIndex,
-                onNext = { viewModel.nextHistoryItem() },
-                onPrev = { viewModel.prevHistoryItem() },
-                onInspect = { viewModel.onInspectWidget(InspectWidgetType.HISTORY) },
+        // Grid Row: Crypto Market Ticker
+        if (uiState.settings.showCrypto && uiState.cryptoTickers.isNotEmpty()) {
+            CryptoTickerWidget(
+                tickers = uiState.cryptoTickers,
+                onInspect = { viewModel.onInspectWidget(InspectWidgetType.CRYPTO) },
                 isShort = isShort,
                 modifier = Modifier.fillMaxWidth()
             )
         }
-
-        Spacer(modifier = Modifier.height(rowSpacing))
-
-        // Grid Row: Crypto Market Ticker
-        CryptoTickerWidget(
-            tickers = uiState.cryptoTickers,
-            onInspect = { viewModel.onInspectWidget(InspectWidgetType.CRYPTO) },
-            isShort = isShort,
-            modifier = Modifier.fillMaxWidth()
-        )
 
         Spacer(modifier = Modifier.height(if (isShort || !isWide) 6.dp else 16.dp))
     }
