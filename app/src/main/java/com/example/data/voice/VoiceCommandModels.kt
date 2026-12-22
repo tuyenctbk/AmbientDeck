@@ -73,6 +73,10 @@ sealed class VoiceState {
 
 object VoiceCommandParser {
 
+    private fun hasWord(text: String, word: String): Boolean {
+        return Regex("\\b${Regex.escape(word)}\\b").containsMatchIn(text)
+    }
+
     fun parse(rawTranscript: String): VoiceCommandResult {
         val clean = rawTranscript.lowercase(Locale.ROOT).trim()
 
@@ -82,22 +86,22 @@ object VoiceCommandParser {
         }
 
         // 2. Art Gallery & Collection commands
-        if (clean.contains("mountain") || clean.contains("alpine peaks") || clean.contains("alps") || clean.contains("montaña") || clean.contains("montagne")) {
+        if (clean.contains("mountain") || clean.contains("alpine peaks") || hasWord(clean, "alps") || clean.contains("montaña") || clean.contains("montagne")) {
             return VoiceCommandResult(VoiceAction.SET_COLLECTION_MOUNTAINS, rawTranscript, "mountains", LandscapeCollection.MOUNTAINS)
         }
-        if (clean.contains("coastal") || clean.contains("ocean") || clean.contains("beach") || clean.contains("surf") || clean.contains("sea") || clean.contains("costa") || clean.contains("plage")) {
+        if (clean.contains("coastal") || clean.contains("ocean") || clean.contains("beach") || hasWord(clean, "surf") || hasWord(clean, "sea") || clean.contains("costa") || clean.contains("plage")) {
             return VoiceCommandResult(VoiceAction.SET_COLLECTION_COASTAL, rawTranscript, "coastal", LandscapeCollection.COASTAL)
         }
-        if (clean.contains("forest") || clean.contains("woods") || clean.contains("trees") || clean.contains("redwood") || clean.contains("bosque") || clean.contains("forêt") || clean.contains("wald")) {
+        if (clean.contains("forest") || clean.contains("woods") || clean.contains("trees") || clean.contains("redwood") || clean.contains("bosque") || clean.contains("forêt") || hasWord(clean, "wald")) {
             return VoiceCommandResult(VoiceAction.SET_COLLECTION_FOREST, rawTranscript, "forest", LandscapeCollection.FOREST)
         }
         if (clean.contains("aurora") || clean.contains("northern light") || clean.contains("nordic") || clean.contains("polar light")) {
             return VoiceCommandResult(VoiceAction.SET_COLLECTION_AURORA, rawTranscript, "aurora", LandscapeCollection.NORDIC_AURORA)
         }
-        if (clean.contains("desert") || clean.contains("canyon") || clean.contains("dunes") || clean.contains("sahara") || clean.contains("sand")) {
+        if (clean.contains("desert") || clean.contains("canyon") || clean.contains("dunes") || clean.contains("sahara") || hasWord(clean, "sand")) {
             return VoiceCommandResult(VoiceAction.SET_COLLECTION_DESERT, rawTranscript, "desert", LandscapeCollection.DESERT_CANYONS)
         }
-        if (clean.contains("lake") || clean.contains("alpine lake") || clean.contains("lac") || clean.contains("see")) {
+        if (clean.contains("lake") || clean.contains("alpine lake") || hasWord(clean, "lac")) {
             return VoiceCommandResult(VoiceAction.SET_COLLECTION_LAKES, rawTranscript, "lakes", LandscapeCollection.LAKES)
         }
         if (clean.contains("golden hour") || clean.contains("sunset") || clean.contains("sunrise") || clean.contains("twilight")) {
@@ -125,6 +129,11 @@ object VoiceCommandParser {
         }
         if (clean.contains("close gallery") || clean.contains("exit gallery")) {
             return VoiceCommandResult(VoiceAction.CLOSE_ART_GALLERY, rawTranscript, "close gallery")
+        }
+
+        // Temperature units (checked BEFORE generic "temperature"/weather widget toggle)
+        if (clean.contains("celsius") || clean.contains("fahrenheit") || clean.contains("temperature unit") || clean.contains("temp unit") || hasWord(clean, "unit") || clean.contains("degrees")) {
+            return VoiceCommandResult(VoiceAction.TOGGLE_TEMP_UNIT, rawTranscript, "temperature unit")
         }
 
         // 3. Widget visibility toggles
@@ -169,7 +178,7 @@ object VoiceCommandParser {
         }
 
         // Clock
-        if (clean.contains("clock") || clean.contains("time") || clean.contains("horloge") || clean.contains("reloj")) {
+        if (clean.contains("clock") || hasWord(clean, "time") || clean.contains("horloge") || clean.contains("reloj")) {
             val action = when {
                 clean.contains("show") || clean.contains("enable") || clean.contains("open") -> VoiceAction.SHOW_CLOCK
                 clean.contains("hide") || clean.contains("disable") || clean.contains("close") -> VoiceAction.HIDE_CLOCK
@@ -179,13 +188,8 @@ object VoiceCommandParser {
         }
 
         // Layout
-        if (clean.contains("layout") || clean.contains("switch layout") || clean.contains("change layout") || clean.contains("cinematic") || clean.contains("grid") || clean.contains("zen")) {
+        if (clean.contains("layout") || clean.contains("switch layout") || clean.contains("change layout") || clean.contains("cinematic") || hasWord(clean, "grid") || hasWord(clean, "zen")) {
             return VoiceCommandResult(VoiceAction.CYCLE_LAYOUT, rawTranscript, "layout")
-        }
-
-        // Units
-        if (clean.contains("celsius") || clean.contains("fahrenheit") || clean.contains("unit") || clean.contains("degrees")) {
-            return VoiceCommandResult(VoiceAction.TOGGLE_TEMP_UNIT, rawTranscript, "temperature unit")
         }
 
         // Settings

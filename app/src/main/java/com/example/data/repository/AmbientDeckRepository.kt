@@ -9,6 +9,7 @@ import com.example.data.model.HistoryItem
 import com.example.data.model.LandscapeCollection
 import com.example.data.model.WallpaperItem
 import com.example.data.model.WeatherData
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -35,6 +36,8 @@ class AmbientDeckRepository {
                 val aqiDeferred = async {
                     try {
                         airQualityApi.getAirQuality(latitude, longitude)
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         null
                     }
@@ -101,6 +104,8 @@ class AmbientDeckRepository {
                     forecastDays = forecastDays
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             null
         }
@@ -121,7 +126,8 @@ class AmbientDeckRepository {
                     val sparklinePoints = if (!rawSparkline.isNullOrEmpty()) {
                         normalizeSparkline(rawSparkline)
                     } else {
-                        val open = price / (1.0 + change / 100.0)
+                        val denom = (1.0 + change / 100.0).let { if (kotlin.math.abs(it) < 1e-6) 1.0 else it }
+                        val open = price / denom
                         val avg = (high + low + price) / 3.0
                         generateSparkline(open, high, low, avg, price)
                     }
@@ -137,6 +143,8 @@ class AmbientDeckRepository {
                     )
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Log or gracefully proceed to Binance fallback
         }
@@ -162,7 +170,8 @@ class AmbientDeckRepository {
                 val change = item.priceChangePercent?.toDoubleOrNull() ?: 0.0
                 val high = item.highPrice?.toDoubleOrNull() ?: price
                 val low = item.lowPrice?.toDoubleOrNull() ?: price
-                val open = item.openPrice?.toDoubleOrNull() ?: (price / (1.0 + change / 100.0))
+                val denom = (1.0 + change / 100.0).let { if (kotlin.math.abs(it) < 1e-6) 1.0 else it }
+                val open = item.openPrice?.toDoubleOrNull() ?: (price / denom)
                 val avg = item.weightedAvgPrice?.toDoubleOrNull() ?: ((high + low + price) / 3.0)
 
                 val sparkline = generateSparkline(open, high, low, avg, price)
@@ -177,6 +186,8 @@ class AmbientDeckRepository {
                     sparkline = sparkline
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             emptyList()
         }
@@ -185,10 +196,10 @@ class AmbientDeckRepository {
     suspend fun fetchOverheadFlights(latitude: Double, longitude: Double): List<FlightState> = withContext(Dispatchers.IO) {
         try {
             val delta = 1.3
-            val lamin = latitude - delta
-            val lamax = latitude + delta
-            val lomin = longitude - (delta * 1.3)
-            val lomax = longitude + (delta * 1.3)
+            val lamin = (latitude - delta).coerceIn(-90.0, 90.0)
+            val lamax = (latitude + delta).coerceIn(-90.0, 90.0)
+            val lomin = (longitude - (delta * 1.3)).coerceIn(-180.0, 180.0)
+            val lomax = (longitude + (delta * 1.3)).coerceIn(-180.0, 180.0)
 
             val response = openSkyApi.getStates(lamin, lomin, lamax, lomax)
             val states = response.states
@@ -237,6 +248,8 @@ class AmbientDeckRepository {
                     dLat * dLat + dLon * dLon
                 }
                 .take(16)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             emptyList()
         }
@@ -266,6 +279,8 @@ class AmbientDeckRepository {
             }
 
             list
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             emptyList()
         }
@@ -365,34 +380,40 @@ class AmbientDeckRepository {
         if (accessKey.isNotEmpty() && !accessKey.contains("PLACEHOLDER", ignoreCase = true)) {
             try {
                 val authHeader = "Client-ID $accessKey"
+                val page = if (forceRefresh) (2..5).random() else 1
                 val response = unsplashApi.searchPhotos(
                     query = collection.searchQuery,
                     orientation = "landscape",
                     perPage = 20,
+                    page = page,
                     authorization = authHeader
                 )
                 val results = response.results ?: emptyList()
-                if (results.isNotEmpty()) {
-                    return@withContext results.map { photo ->
-                        val title = photo.altDescription
-                            ?.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
-                            ?: photo.description
-                            ?: collection.name
-                        val highResUrl = photo.urls?.full ?: photo.urls?.regular ?: ""
-                        val authorName = photo.user?.name ?: "Unsplash Contributor"
-                        val link = photo.links?.html ?: "https://unsplash.com"
-                        WallpaperItem(
-                            id = photo.id ?: UUID.randomUUID().toString(),
-                            title = title,
-                            category = ArtCategory.SCENIC,
-                            collection = collection,
-                            imageUrl = highResUrl,
-                            author = authorName,
-                            sourceUrl = link,
-                            isUnsplashApi = true
-                        )
-                    }
+                val mapped = results.mapNotNull { photo ->
+                    val highResUrl = photo.urls?.full ?: photo.urls?.regular ?: ""
+                    if (highResUrl.isBlank()) return@mapNotNull null
+                    val title = photo.altDescription
+                        ?.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
+                        ?: photo.description
+                        ?: collection.name
+                    val authorName = photo.user?.name ?: "Unsplash Contributor"
+                    val link = photo.links?.html ?: "https://unsplash.com"
+                    WallpaperItem(
+                        id = photo.id ?: UUID.randomUUID().toString(),
+                        title = title,
+                        category = ArtCategory.SCENIC,
+                        collection = collection,
+                        imageUrl = highResUrl,
+                        author = authorName,
+                        sourceUrl = link,
+                        isUnsplashApi = true
+                    )
                 }
+                if (mapped.isNotEmpty()) {
+                    return@withContext mapped
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // Graceful fallback to verified curated collection
             }

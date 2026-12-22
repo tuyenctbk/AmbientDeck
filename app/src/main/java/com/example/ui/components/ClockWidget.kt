@@ -110,19 +110,8 @@ fun ClockWidget(
                 color = if (isFocused) CyanAccent else GlassBorder,
                 shape = RoundedCornerShape(20.dp)
             )
-            .focusable()
             .onFocusChanged { isFocused = it.isFocused }
             .clickable { onOpenSettings() }
-            .onKeyEvent { event ->
-                if (event.type == KeyEventType.KeyUp &&
-                    (event.key == Key.DirectionCenter ||
-                     event.key == Key.Enter ||
-                     event.key == Key.NumPadEnter)
-                ) {
-                    onOpenSettings()
-                    true
-                } else false
-            }
             .testTag("clock_widget_container")
     ) {
         val isCompact = maxWidth < 440.dp || isShort
@@ -218,6 +207,7 @@ fun ClockWidget(
                             onClick = onManualRefresh,
                             modifier = Modifier
                                 .size(32.dp)
+                                .tvFocusHighlight(shape = RoundedCornerShape(8.dp), focusedBorderColor = CyanAccent, focusedScale = 1.15f)
                                 .testTag("clock_refresh_button")
                         ) {
                             Icon(
@@ -233,6 +223,7 @@ fun ClockWidget(
                             onClick = onOpenSettings,
                             modifier = Modifier
                                 .size(32.dp)
+                                .tvFocusHighlight(shape = RoundedCornerShape(8.dp), focusedBorderColor = CyanAccent, focusedScale = 1.15f)
                                 .testTag("clock_settings_button")
                         ) {
                             Icon(

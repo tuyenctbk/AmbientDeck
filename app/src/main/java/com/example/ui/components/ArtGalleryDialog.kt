@@ -47,6 +47,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +55,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -100,6 +103,11 @@ fun ArtGalleryDialog(
     onSelectInterval: (Int) -> Unit,
     onClose: () -> Unit
 ) {
+    val closeFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        runCatching { closeFocusRequester.requestFocus() }
+    }
+
     Dialog(
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -177,6 +185,7 @@ fun ArtGalleryDialog(
                         IconButton(
                             onClick = onClose,
                             modifier = Modifier
+                                .focusRequester(closeFocusRequester)
                                 .tvFocusHighlight(shape = RoundedCornerShape(8.dp), focusedScale = 1.15f)
                                 .testTag("art_gallery_close_btn")
                         ) {
@@ -298,9 +307,14 @@ fun ArtGalleryDialog(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .tvFocusHighlight(shape = RoundedCornerShape(8.dp), focusedScale = 1.05f)
+                                        .clip(RoundedCornerShape(8.dp))
                                         .background(if (isChosen) CyanAccent.copy(alpha = 0.2f) else DarkSurfaceElevated)
-                                        .border(1.dp, if (isChosen) CyanAccent else DarkBorder, RoundedCornerShape(8.dp))
+                                        .tvFocusHighlight(
+                                            shape = RoundedCornerShape(8.dp),
+                                            focusedBorderColor = Color.White,
+                                            unfocusedBorderColor = if (isChosen) CyanAccent else DarkBorder,
+                                            focusedScale = 1.05f
+                                        )
                                         .clickable { onSelectInterval(sec) }
                                         .padding(vertical = 8.dp)
                                         .testTag("interval_chip_$sec")
@@ -425,8 +439,9 @@ private fun ActivePhotoShowcase(
                         .background(Color(0xAA000000))
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
+                    val safeDisplayIndex = if (totalInCollection > 0) currentIndex.coerceIn(0, totalInCollection - 1) + 1 else 0
                     Text(
-                        text = "${currentIndex + 1} / $totalInCollection",
+                        text = "$safeDisplayIndex / $totalInCollection",
                         color = TextSecondary,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold
@@ -447,8 +462,9 @@ private fun ActivePhotoShowcase(
                         onClick = onPrev,
                         modifier = Modifier
                             .size(36.dp)
-                            .tvFocusHighlight(shape = RoundedCornerShape(8.dp), focusedScale = 1.15f)
+                            .clip(RoundedCornerShape(8.dp))
                             .background(Color(0x22FFFFFF))
+                            .tvFocusHighlight(shape = RoundedCornerShape(8.dp), focusedScale = 1.15f)
                             .testTag("gallery_prev_photo_btn")
                     ) {
                         Icon(
@@ -463,8 +479,9 @@ private fun ActivePhotoShowcase(
                         onClick = onNext,
                         modifier = Modifier
                             .size(36.dp)
-                            .tvFocusHighlight(shape = RoundedCornerShape(8.dp), focusedScale = 1.15f)
+                            .clip(RoundedCornerShape(8.dp))
                             .background(Color(0x22FFFFFF))
+                            .tvFocusHighlight(shape = RoundedCornerShape(8.dp), focusedScale = 1.15f)
                             .testTag("gallery_next_photo_btn")
                     ) {
                         Icon(
@@ -530,15 +547,14 @@ private fun CollectionItemCard(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(if (isSelected) CyanAccent.copy(alpha = 0.15f) else DarkSurfaceElevated)
+            .background(if (isFocused) EmeraldGreen.copy(alpha = 0.22f) else if (isSelected) CyanAccent.copy(alpha = 0.15f) else DarkSurfaceElevated)
             .border(
                 width = if (isFocused) 2.5.dp else if (isSelected) 1.8.dp else 1.dp,
                 color = if (isFocused) EmeraldGreen else if (isSelected) CyanAccent else DarkBorder,
                 shape = RoundedCornerShape(12.dp)
             )
+            .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
             .clickable { onClick() }
-            .focusable()
-            .onFocusChanged { isFocused = it.isFocused }
             .padding(12.dp)
             .testTag("collection_card_${collection.name}")
     ) {

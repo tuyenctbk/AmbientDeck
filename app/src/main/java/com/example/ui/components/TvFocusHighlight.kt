@@ -112,15 +112,23 @@ fun TvFocusBadge(
 /**
  * High-visibility D-Pad focus modifier for TV remotes.
  * Scales slightly on focus, renders a glowing border, and fills a subtle tint.
+ *
+ * IMPORTANT: In Jetpack Compose, `onFocusChanged` observes focus targets to its RIGHT.
+ * - For `Button`, `OutlinedButton`, `TextButton`, `IconButton`, or custom composables followed
+ *   by `.clickable { ... }`, leave `addFocusable = false` (default) so there is ONLY ONE focus
+ *   stop and no invisible ghost focus target.
+ * - For non-clickable read-only items (e.g., scrollable list cards), pass `addFocusable = true`
+ *   so `.focusable()` is placed AFTER `.onFocusChanged`.
  */
 @Composable
 fun Modifier.tvFocusHighlight(
     shape: Shape = RoundedCornerShape(12.dp),
     focusedBorderColor: Color = CyanAccent,
     unfocusedBorderColor: Color = Color.Transparent,
-    borderWidth: Dp = 2.dp,
-    focusedScale: Float = 1.05f,
-    focusedBackgroundColor: Color = focusedBorderColor.copy(alpha = 0.18f),
+    borderWidth: Dp = 2.5.dp,
+    focusedScale: Float = 1.06f,
+    focusedBackgroundColor: Color = focusedBorderColor.copy(alpha = 0.22f),
+    addFocusable: Boolean = false,
     onFocusChange: ((Boolean) -> Unit)? = null
 ): Modifier {
     var isFocused by remember { mutableStateOf(false) }
@@ -150,13 +158,14 @@ fun Modifier.tvFocusHighlight(
             }
         )
         .border(
-            width = if (isFocused) borderWidth else 1.dp,
+            width = if (isFocused) borderWidth else if (unfocusedBorderColor != Color.Transparent) 1.dp else 0.dp,
             color = if (isFocused) focusedBorderColor else unfocusedBorderColor,
             shape = shape
         )
-        .focusable()
         .onFocusChanged {
-            isFocused = it.isFocused
-            onFocusChange?.invoke(it.isFocused)
+            val focused = it.isFocused || it.hasFocus
+            isFocused = focused
+            onFocusChange?.invoke(focused)
         }
+        .then(if (addFocusable) Modifier.focusable() else Modifier)
 }

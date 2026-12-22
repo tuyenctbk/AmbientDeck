@@ -119,7 +119,6 @@ fun SplashScreen(
                 .fillMaxSize()
                 .background(VoidBlack)
                 .focusRequester(focusRequester)
-                .focusable()
                 .onKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown &&
                         (event.key == Key.DirectionCenter ||

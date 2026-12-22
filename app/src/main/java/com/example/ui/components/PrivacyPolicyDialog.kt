@@ -30,8 +30,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -56,6 +60,10 @@ fun PrivacyPolicyDialog(
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
+    val okFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        runCatching { okFocusRequester.requestFocus() }
+    }
 
     Dialog(
         onDismissRequest = onClose,
@@ -150,6 +158,7 @@ fun PrivacyPolicyDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(46.dp)
+                            .focusRequester(okFocusRequester)
                             .tvFocusHighlight(shape = RoundedCornerShape(12.dp), focusedBorderColor = androidx.compose.ui.graphics.Color.White, focusedScale = 1.02f)
                             .testTag("privacy_ok_button")
                     ) {
@@ -169,6 +178,12 @@ private fun PrivacyBullet(title: String, desc: String) {
             .fillMaxWidth()
             .padding(vertical = 4.dp)
             .background(DarkSurfaceElevated.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+            .tvFocusHighlight(
+                shape = RoundedCornerShape(8.dp),
+                focusedBorderColor = CyanAccent,
+                focusedScale = 1.015f,
+                addFocusable = true
+            )
             .padding(10.dp)
     ) {
         Icon(Icons.Default.CheckCircle, contentDescription = null, tint = EmeraldGreen, modifier = Modifier.size(16.dp))

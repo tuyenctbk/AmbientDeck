@@ -113,19 +113,8 @@ fun HistoryWidget(
                 color = if (isFocused) CyanAccent else GlassBorder,
                 shape = RoundedCornerShape(20.dp)
             )
-            .focusable()
             .onFocusChanged { isFocused = it.isFocused }
             .clickable { onInspect() }
-            .onKeyEvent { event ->
-                if (event.type == KeyEventType.KeyUp &&
-                    (event.key == Key.DirectionCenter ||
-                     event.key == Key.Enter ||
-                     event.key == Key.NumPadEnter)
-                ) {
-                    onInspect()
-                    true
-                } else false
-            }
             .testTag("history_widget_card")
     ) {
         val isCompact = maxWidth < 440.dp || isShort
@@ -269,10 +258,12 @@ fun HistoryWidget(
 
                 Spacer(modifier = Modifier.width(6.dp))
 
-                Row {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     IconButton(
                         onClick = onPrev,
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier
+                            .size(28.dp)
+                            .tvFocusHighlight(shape = RoundedCornerShape(8.dp), focusedBorderColor = CyanAccent, focusedScale = 1.15f)
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -283,7 +274,9 @@ fun HistoryWidget(
                     }
                     IconButton(
                         onClick = onNext,
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier
+                            .size(28.dp)
+                            .tvFocusHighlight(shape = RoundedCornerShape(8.dp), focusedBorderColor = CyanAccent, focusedScale = 1.15f)
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowForward,

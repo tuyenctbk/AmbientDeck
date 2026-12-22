@@ -308,8 +308,8 @@ class AmbientDeckViewModel(
                     }
                 }
 
-                // Check pending engagement prompt every 60 seconds if not busy
-                if (tickCounter % 60 == 0) {
+                // Check pending engagement prompt every 5 minutes (ultra-low frequency)
+                if (tickCounter % 300 == 0) {
                     checkAutoPrompt()
                 }
 
@@ -340,7 +340,8 @@ class AmbientDeckViewModel(
         wallpaperJob?.cancel()
         wallpaperJob = viewModelScope.launch {
             while (isActive) {
-                delay(_uiState.value.settings.wallpaperIntervalSec * 1000L)
+                val intervalSec = _uiState.value.settings.wallpaperIntervalSec.coerceAtLeast(10)
+                delay(intervalSec * 1000L)
                 cycleWallpaper()
             }
         }
@@ -568,7 +569,8 @@ class AmbientDeckViewModel(
             state.pendingPrompt != null ||
             state.isArtGalleryOpen ||
             state.isVoiceOverlayOpen ||
-            state.isScreensaverActive
+            state.isScreensaverActive ||
+            state.isRefreshing
         val prompt = engagementManager?.checkPendingPrompt(currentVersionCode = com.example.BuildConfig.VERSION_CODE, isUserBusy = isBusy)
         if (prompt != null) {
             _uiState.update { it.copy(pendingPrompt = prompt) }
@@ -606,7 +608,7 @@ class AmbientDeckViewModel(
     }
 
     fun onUpdateApp() {
-        engagementManager?.onUpdateApp()
+        engagementManager?.onUpdateApp(versionCode = com.example.BuildConfig.VERSION_CODE)
         _uiState.update { it.copy(pendingPrompt = null) }
     }
 

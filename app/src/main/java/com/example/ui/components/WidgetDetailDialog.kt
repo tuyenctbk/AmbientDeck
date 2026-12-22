@@ -27,9 +27,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -71,6 +75,11 @@ fun WidgetDetailDialog(
     isAltitudeFeet: Boolean,
     onClose: () -> Unit
 ) {
+    val closeFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        runCatching { closeFocusRequester.requestFocus() }
+    }
+
     Dialog(
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -127,6 +136,7 @@ fun WidgetDetailDialog(
                         IconButton(
                             onClick = onClose,
                             modifier = Modifier
+                                .focusRequester(closeFocusRequester)
                                 .tvFocusHighlight(shape = RoundedCornerShape(8.dp), focusedScale = 1.15f)
                                 .testTag("detail_dialog_close")
                         ) {
@@ -163,7 +173,13 @@ private fun WeatherDetailView(weather: WeatherData?, isCelsius: Boolean, isCompa
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
                     .background(DarkSurfaceElevated)
-                    .border(1.dp, DarkBorder, RoundedCornerShape(14.dp))
+                    .tvFocusHighlight(
+                        shape = RoundedCornerShape(14.dp),
+                        focusedBorderColor = CyanAccent,
+                        unfocusedBorderColor = DarkBorder,
+                        focusedScale = 1.015f,
+                        addFocusable = true
+                    )
                     .padding(14.dp)
             ) {
                 Column {
@@ -213,6 +229,12 @@ private fun WeatherDetailView(weather: WeatherData?, isCelsius: Boolean, isCompa
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
                     .background(DarkSurfaceElevated.copy(alpha = 0.5f))
+                    .tvFocusHighlight(
+                        shape = RoundedCornerShape(10.dp),
+                        focusedBorderColor = CyanAccent,
+                        focusedScale = 1.015f,
+                        addFocusable = true
+                    )
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Text(text = dayTitle, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(55.dp))
@@ -264,7 +286,13 @@ private fun RadarDetailView(flights: List<FlightState>, isAltitudeFeet: Boolean,
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
                     .background(DarkSurfaceElevated)
-                    .border(1.dp, DarkBorder, RoundedCornerShape(12.dp))
+                    .tvFocusHighlight(
+                        shape = RoundedCornerShape(12.dp),
+                        focusedBorderColor = EmeraldGreen,
+                        unfocusedBorderColor = DarkBorder,
+                        focusedScale = 1.015f,
+                        addFocusable = true
+                    )
                     .padding(12.dp)
             ) {
                 if (isCompact) {
@@ -354,7 +382,13 @@ private fun CryptoDetailView(tickers: List<CryptoTicker>) {
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
                     .background(DarkSurfaceElevated)
-                    .border(1.dp, DarkBorder, RoundedCornerShape(12.dp))
+                    .tvFocusHighlight(
+                        shape = RoundedCornerShape(12.dp),
+                        focusedBorderColor = SunsetAmber,
+                        unfocusedBorderColor = DarkBorder,
+                        focusedScale = 1.015f,
+                        addFocusable = true
+                    )
                     .padding(14.dp)
             ) {
                 Column {
@@ -386,7 +420,13 @@ private fun HistoryDetailView(items: List<HistoryItem>) {
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
                     .background(DarkSurfaceElevated)
-                    .border(1.dp, DarkBorder, RoundedCornerShape(12.dp))
+                    .tvFocusHighlight(
+                        shape = RoundedCornerShape(12.dp),
+                        focusedBorderColor = CyanAccent,
+                        unfocusedBorderColor = DarkBorder,
+                        focusedScale = 1.015f,
+                        addFocusable = true
+                    )
                     .padding(14.dp)
             ) {
                 Text(

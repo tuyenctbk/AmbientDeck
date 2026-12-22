@@ -115,7 +115,6 @@ fun ScreensaverOverlay(
             .fillMaxSize()
             .background(VoidBlack)
             .focusRequester(focusRequester)
-            .focusable()
             .onKeyEvent {
                 if (it.type == KeyEventType.KeyDown) {
                     onWake()

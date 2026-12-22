@@ -112,19 +112,8 @@ fun CryptoTickerWidget(
                 color = if (isFocused) SunsetAmber else GlassBorder,
                 shape = RoundedCornerShape(20.dp)
             )
-            .focusable()
             .onFocusChanged { isFocused = it.isFocused }
             .clickable { onInspect() }
-            .onKeyEvent { event ->
-                if (event.type == KeyEventType.KeyUp &&
-                    (event.key == Key.DirectionCenter ||
-                     event.key == Key.Enter ||
-                     event.key == Key.NumPadEnter)
-                ) {
-                    onInspect()
-                    true
-                } else false
-            }
             .testTag("crypto_ticker_widget_card")
     ) {
         val isCompact = maxWidth < 440.dp || isShort
@@ -232,19 +221,8 @@ private fun CryptoMiniCard(
                 color = if (isCardFocused) SunsetAmber else DarkBorder.copy(alpha = 0.6f),
                 shape = RoundedCornerShape(14.dp)
             )
-            .focusable()
-            .onFocusChanged { isCardFocused = it.isFocused }
+            .onFocusChanged { isCardFocused = it.isFocused || it.hasFocus }
             .clickable { onClick() }
-            .onKeyEvent { event ->
-                if (event.type == KeyEventType.KeyUp &&
-                    (event.key == Key.DirectionCenter ||
-                     event.key == Key.Enter ||
-                     event.key == Key.NumPadEnter)
-                ) {
-                    onClick()
-                    true
-                } else false
-            }
             .padding(horizontal = if (isShort || isCompact) 8.dp else 10.dp, vertical = if (isShort || isCompact) 5.dp else 8.dp)
             .width(if (isShort) 130.dp else if (isCompact) 146.dp else 138.dp)
             .testTag("crypto_card_${ticker.symbol.lowercase()}")

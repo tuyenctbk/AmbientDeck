@@ -50,6 +50,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +59,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -119,6 +122,11 @@ fun SettingsDialog(
     var customLatStr by remember { mutableStateOf("") }
     var customLonStr by remember { mutableStateOf("") }
     var showCustomInput by remember { mutableStateOf(false) }
+    val closeFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        runCatching { closeFocusRequester.requestFocus() }
+    }
 
     Dialog(
         onDismissRequest = onClose,
@@ -192,6 +200,7 @@ fun SettingsDialog(
                         IconButton(
                             onClick = onClose,
                             modifier = Modifier
+                                .focusRequester(closeFocusRequester)
                                 .tvFocusHighlight(shape = RoundedCornerShape(8.dp), focusedScale = 1.15f)
                                 .testTag("settings_close_button")
                         ) {
@@ -233,9 +242,9 @@ fun SettingsDialog(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .tvFocusHighlight(shape = RoundedCornerShape(8.dp), focusedBorderColor = CyanAccent, focusedScale = 1.04f)
                             .clickable { showCustomInput = !showCustomInput }
-                            .padding(vertical = 4.dp)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = if (showCustomInput) stringResource(R.string.hide_custom_gps) else stringResource(R.string.show_custom_gps),
@@ -346,15 +355,18 @@ fun SettingsDialog(
                         Spacer(modifier = Modifier.height(8.dp))
                         Button(
                             onClick = {
-                                val lat = customLatStr.toDoubleOrNull()
-                                val lon = customLonStr.toDoubleOrNull()
-                                if (lat != null && lon != null && customCityName.isNotBlank()) {
-                                    onSelectCustomLocation(customCityName, lat, lon)
+                                val lat = customLatStr.trim().toDoubleOrNull()
+                                val lon = customLonStr.trim().toDoubleOrNull()
+                                val trimmedName = customCityName.trim()
+                                if (lat != null && lon != null && lat in -90.0..90.0 && lon in -180.0..180.0 && trimmedName.isNotBlank()) {
+                                    onSelectCustomLocation(trimmedName, lat, lon)
                                     showCustomInput = false
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = CyanAccent, contentColor = VoidBlack),
-                            modifier = Modifier.align(Alignment.End)
+                            modifier = Modifier
+                                .align(Alignment.End)
+                                .tvFocusHighlight(shape = RoundedCornerShape(10.dp), focusedBorderColor = Color.White, focusedScale = 1.05f)
                         ) {
                             Text(stringResource(R.string.apply_custom_coords), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
@@ -382,12 +394,13 @@ fun SettingsDialog(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .tvFocusHighlight(shape = RoundedCornerShape(12.dp), focusedBorderColor = CyanAccent, focusedScale = 1.03f)
+                                        .clip(RoundedCornerShape(12.dp))
                                         .background(if (isSelected) Color(0x3300E5FF) else DarkSurfaceElevated)
-                                        .border(
-                                            width = if (isSelected) 2.dp else 1.dp,
-                                            color = if (isSelected) CyanAccent else DarkBorder,
-                                            shape = RoundedCornerShape(12.dp)
+                                        .tvFocusHighlight(
+                                            shape = RoundedCornerShape(12.dp),
+                                            focusedBorderColor = Color.White,
+                                            unfocusedBorderColor = if (isSelected) CyanAccent else DarkBorder,
+                                            focusedScale = 1.03f
                                         )
                                         .clickable { onSelectLayoutMode(mode) }
                                         .padding(12.dp)
@@ -423,12 +436,13 @@ fun SettingsDialog(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .tvFocusHighlight(shape = RoundedCornerShape(12.dp), focusedBorderColor = CyanAccent, focusedScale = 1.03f)
+                                        .clip(RoundedCornerShape(12.dp))
                                         .background(if (isSelected) Color(0x3300E5FF) else DarkSurfaceElevated)
-                                        .border(
-                                            width = if (isSelected) 2.dp else 1.dp,
-                                            color = if (isSelected) CyanAccent else DarkBorder,
-                                            shape = RoundedCornerShape(12.dp)
+                                        .tvFocusHighlight(
+                                            shape = RoundedCornerShape(12.dp),
+                                            focusedBorderColor = Color.White,
+                                            unfocusedBorderColor = if (isSelected) CyanAccent else DarkBorder,
+                                            focusedScale = 1.03f
                                         )
                                         .clickable { onSelectLayoutMode(mode) }
                                         .padding(12.dp)
@@ -905,12 +919,11 @@ private fun SelectableChip(label: String, isSelected: Boolean, onClick: () -> Un
             .clip(RoundedCornerShape(8.dp))
             .background(if (isFocused) CyanAccent.copy(alpha = 0.28f) else if (isSelected) Color(0x3300E5FF) else DarkSurfaceElevated)
             .border(
-                width = if (isFocused) 2.dp else if (isSelected) 1.5.dp else 1.dp,
+                width = if (isFocused) 2.5.dp else if (isSelected) 1.5.dp else 1.dp,
                 color = if (isFocused) Color.White else if (isSelected) CyanAccent else DarkBorder,
                 shape = RoundedCornerShape(8.dp)
             )
-            .focusable()
-            .onFocusChanged { isFocused = it.isFocused }
+            .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
             .clickable { onClick() }
             .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
@@ -941,14 +954,13 @@ private fun ToggleUnitBox(title: String, value: String, onClick: () -> Unit, mod
         modifier = modifier
             .scale(focusScale)
             .clip(RoundedCornerShape(10.dp))
-            .background(if (isFocused) CyanAccent.copy(alpha = 0.15f) else DarkSurfaceElevated)
+            .background(if (isFocused) CyanAccent.copy(alpha = 0.22f) else DarkSurfaceElevated)
             .border(
-                width = if (isFocused) 2.dp else 1.dp,
+                width = if (isFocused) 2.5.dp else 1.dp,
                 color = if (isFocused) Color.White else DarkBorder,
                 shape = RoundedCornerShape(10.dp)
             )
-            .focusable()
-            .onFocusChanged { isFocused = it.isFocused }
+            .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
             .clickable { onClick() }
             .padding(10.dp)
     ) {
@@ -970,14 +982,13 @@ private fun WidgetToggleRow(label: String, checked: Boolean, onCheckedChange: (B
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
-            .background(if (isFocused) CyanAccent.copy(alpha = 0.18f) else DarkSurfaceElevated.copy(alpha = 0.5f))
+            .background(if (isFocused) CyanAccent.copy(alpha = 0.22f) else DarkSurfaceElevated.copy(alpha = 0.5f))
             .border(
-                width = if (isFocused) 2.dp else 1.dp,
+                width = if (isFocused) 2.5.dp else 1.dp,
                 color = if (isFocused) Color.White else Color.Transparent,
                 shape = RoundedCornerShape(8.dp)
             )
-            .focusable()
-            .onFocusChanged { isFocused = it.isFocused }
+            .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
             .clickable { onCheckedChange(!checked) }
             .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
@@ -989,7 +1000,7 @@ private fun WidgetToggleRow(label: String, checked: Boolean, onCheckedChange: (B
         )
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = CyanAccent,
                 checkedTrackColor = Color(0xFF004D56),

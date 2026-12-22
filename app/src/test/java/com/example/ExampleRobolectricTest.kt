@@ -174,4 +174,16 @@ class ExampleRobolectricTest {
         val restored = prefs.load()
         assertEquals(customSettings, restored)
     }
+
+    @Test
+    fun `verify voice command parser avoids false substring matches`() {
+        val seeWeather = com.example.data.voice.VoiceCommandParser.parse("I want to see the weather")
+        assertEquals(com.example.data.voice.VoiceAction.TOGGLE_WEATHER, seeWeather.action)
+
+        val tempUnit = com.example.data.voice.VoiceCommandParser.parse("change temperature unit")
+        assertEquals(com.example.data.voice.VoiceAction.TOGGLE_TEMP_UNIT, tempUnit.action)
+
+        val searchSettings = com.example.data.voice.VoiceCommandParser.parse("search settings")
+        assertEquals(com.example.data.voice.VoiceAction.OPEN_SETTINGS, searchSettings.action)
+    }
 }

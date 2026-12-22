@@ -28,8 +28,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -61,6 +65,11 @@ fun EngagementDialog(
     onUpdateApp: () -> Unit,
     onDismissUpdate: () -> Unit
 ) {
+    val primaryFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(promptType) {
+        runCatching { primaryFocusRequester.requestFocus() }
+    }
+
     Dialog(
         onDismissRequest = {
             when (promptType) {
@@ -134,7 +143,12 @@ fun EngagementDialog(
                                 onClick = onRateApp,
                                 colors = ButtonDefaults.buttonColors(containerColor = SunsetAmber, contentColor = VoidBlack),
                                 shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth().height(46.dp).testTag("rate_accept_button")
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(46.dp)
+                                    .focusRequester(primaryFocusRequester)
+                                    .tvFocusHighlight(shape = RoundedCornerShape(12.dp), focusedBorderColor = Color.White, focusedScale = 1.03f)
+                                    .testTag("rate_accept_button")
                             ) {
                                 Text(stringResource(R.string.rate_now), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             }
@@ -143,10 +157,16 @@ fun EngagementDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                TextButton(onClick = onRateNever) {
+                                TextButton(
+                                    onClick = onRateNever,
+                                    modifier = Modifier.tvFocusHighlight(shape = RoundedCornerShape(8.dp), focusedBorderColor = Color.White, focusedScale = 1.05f)
+                                ) {
                                     Text(stringResource(R.string.rate_never), color = TextMuted, fontSize = 12.sp)
                                 }
-                                TextButton(onClick = onRateLater) {
+                                TextButton(
+                                    onClick = onRateLater,
+                                    modifier = Modifier.tvFocusHighlight(shape = RoundedCornerShape(8.dp), focusedBorderColor = CyanAccent, focusedScale = 1.05f)
+                                ) {
                                     Text(stringResource(R.string.remind_later), color = CyanAccent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
@@ -181,12 +201,20 @@ fun EngagementDialog(
                                 onClick = onUpdateApp,
                                 colors = ButtonDefaults.buttonColors(containerColor = CyanAccent, contentColor = VoidBlack),
                                 shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth().height(46.dp).testTag("update_accept_button")
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(46.dp)
+                                    .focusRequester(primaryFocusRequester)
+                                    .tvFocusHighlight(shape = RoundedCornerShape(12.dp), focusedBorderColor = Color.White, focusedScale = 1.03f)
+                                    .testTag("update_accept_button")
                             ) {
                                 Text(stringResource(R.string.update_now), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             }
                             Spacer(modifier = Modifier.height(8.dp))
-                            TextButton(onClick = onDismissUpdate) {
+                            TextButton(
+                                onClick = onDismissUpdate,
+                                modifier = Modifier.tvFocusHighlight(shape = RoundedCornerShape(8.dp), focusedBorderColor = CyanAccent, focusedScale = 1.05f)
+                            ) {
                                 Text(stringResource(R.string.remind_later), color = TextMuted, fontSize = 12.sp)
                             }
                         }
@@ -220,12 +248,20 @@ fun EngagementDialog(
                                 onClick = onShareApp,
                                 colors = ButtonDefaults.buttonColors(containerColor = CyanAccent, contentColor = VoidBlack),
                                 shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth().height(46.dp).testTag("share_accept_button")
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(46.dp)
+                                    .focusRequester(primaryFocusRequester)
+                                    .tvFocusHighlight(shape = RoundedCornerShape(12.dp), focusedBorderColor = Color.White, focusedScale = 1.03f)
+                                    .testTag("share_accept_button")
                             ) {
                                 Text(stringResource(R.string.share_now), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             }
                             Spacer(modifier = Modifier.height(8.dp))
-                            TextButton(onClick = onDismissShare) {
+                            TextButton(
+                                onClick = onDismissShare,
+                                modifier = Modifier.tvFocusHighlight(shape = RoundedCornerShape(8.dp), focusedBorderColor = CyanAccent, focusedScale = 1.05f)
+                            ) {
                                 Text(stringResource(R.string.maybe_later), color = TextMuted, fontSize = 12.sp)
                             }
                         }

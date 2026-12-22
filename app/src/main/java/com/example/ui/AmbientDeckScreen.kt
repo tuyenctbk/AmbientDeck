@@ -48,6 +48,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +57,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -100,6 +103,7 @@ fun AmbientDeckScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val initialFocusRequester = remember { FocusRequester() }
 
     val anyOverlayOpen = uiState.isScreensaverActive ||
             uiState.isVoiceOverlayOpen ||
@@ -108,6 +112,13 @@ fun AmbientDeckScreen(
             uiState.isArtGalleryOpen ||
             uiState.inspectedWidget != null ||
             uiState.isSettingsOpen
+
+    // Ensure a visible D-Pad focus cursor appears immediately when the dashboard is ready
+    LaunchedEffect(uiState.showSplash, anyOverlayOpen) {
+        if (!uiState.showSplash && !anyOverlayOpen) {
+            runCatching { initialFocusRequester.requestFocus() }
+        }
+    }
 
     BackHandler(enabled = anyOverlayOpen) {
         when {
@@ -224,6 +235,7 @@ fun AmbientDeckScreen(
                     FloatingControlBar(
                         isRefreshing = uiState.isRefreshing,
                         isCompact = isCompactScreen || isShortScreen,
+                        initialFocusRequester = initialFocusRequester,
                         onOpenArtGallery = { viewModel.onToggleArtGallery(true) },
                         onCycleWallpaper = { viewModel.cycleWallpaper() },
                         onCycleLayout = {
@@ -770,19 +782,8 @@ private fun ZenMinimalLayout(
                             color = if (isPillFocused) CyanAccent else GlassBorder,
                             shape = RoundedCornerShape(20.dp)
                         )
-                        .focusable()
-                        .onFocusChanged { isPillFocused = it.isFocused }
+                        .onFocusChanged { isPillFocused = it.isFocused || it.hasFocus }
                         .clickable { viewModel.onToggleSettings(true) }
-                        .onKeyEvent { event ->
-                            if (event.type == KeyEventType.KeyUp &&
-                                (event.key == Key.DirectionCenter ||
-                                 event.key == Key.Enter ||
-                                 event.key == Key.NumPadEnter)
-                            ) {
-                                viewModel.onToggleSettings(true)
-                                true
-                            } else false
-                        }
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     Text(
@@ -810,6 +811,7 @@ private fun ZenMinimalLayout(
 private fun FloatingControlBar(
     isRefreshing: Boolean,
     isCompact: Boolean = false,
+    initialFocusRequester: FocusRequester = remember { FocusRequester() },
     onOpenArtGallery: () -> Unit,
     onCycleWallpaper: () -> Unit,
     onCycleLayout: () -> Unit,
@@ -900,6 +902,7 @@ private fun FloatingControlBar(
             onClick = onOpenSettings,
             modifier = Modifier
                 .size(if (isCompact) 32.dp else 38.dp)
+                .focusRequester(initialFocusRequester)
                 .tvFocusHighlight(shape = RoundedCornerShape(10.dp), focusedBorderColor = CyanAccent, focusedScale = 1.15f)
                 .testTag("action_open_settings")
         ) {

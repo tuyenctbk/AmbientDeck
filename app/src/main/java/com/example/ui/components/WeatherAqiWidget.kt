@@ -113,19 +113,8 @@ fun WeatherAqiWidget(
                 color = if (isFocused) CyanAccent else GlassBorder,
                 shape = RoundedCornerShape(20.dp)
             )
-            .focusable()
-            .onFocusChanged { isFocused = it.isFocused }
+            .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
             .clickable { onInspect() }
-            .onKeyEvent { event ->
-                if (event.type == KeyEventType.KeyUp &&
-                    (event.key == Key.DirectionCenter ||
-                     event.key == Key.Enter ||
-                     event.key == Key.NumPadEnter)
-                ) {
-                    onInspect()
-                    true
-                } else false
-            }
             .testTag("weather_aqi_widget_card")
     ) {
         val isCompact = maxWidth < 440.dp || isShort

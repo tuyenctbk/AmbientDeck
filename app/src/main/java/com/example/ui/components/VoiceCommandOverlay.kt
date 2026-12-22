@@ -17,7 +17,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,9 +60,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -120,6 +123,10 @@ fun VoiceCommandOverlay(
     }
 
     // Automatically trigger listening if permission is already granted when opened
+    val micFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        runCatching { micFocusRequester.requestFocus() }
+    }
     LaunchedEffect(hasRecordAudioPermission) {
         if (hasRecordAudioPermission && voiceState is VoiceState.Idle) {
             onStartListening()
@@ -153,7 +160,9 @@ fun VoiceCommandOverlay(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color(0xCC000000))
-                .clickable { onClose() }
+                .pointerInput(Unit) {
+                    detectTapGestures { onClose() }
+                }
                 .padding(16.dp)
                 .testTag("voice_command_dialog_scrim"),
             contentAlignment = Alignment.Center
@@ -165,7 +174,9 @@ fun VoiceCommandOverlay(
                     .fillMaxWidth(0.92f)
                     .widthIn(max = 560.dp)
                     .border(1.dp, GlassBorder, RoundedCornerShape(28.dp))
-                    .clickable(enabled = false) {}
+                    .pointerInput(Unit) {
+                        detectTapGestures { /* consume card taps without adding a focus stop */ }
+                    }
                     .testTag("voice_command_dialog_card")
             ) {
                 Column(
@@ -261,12 +272,12 @@ fun VoiceCommandOverlay(
                                 .clip(CircleShape)
                                 .background(coreColor)
                                 .border(
-                                    width = if (isMicFocused) 3.dp else 1.dp,
+                                    width = if (isMicFocused) 3.5.dp else 1.dp,
                                     color = if (isMicFocused) Color.White else GlassBorder,
                                     shape = CircleShape
                                 )
-                                .focusable()
-                                .onFocusChanged { isMicFocused = it.isFocused }
+                                .focusRequester(micFocusRequester)
+                                .onFocusChanged { isMicFocused = it.isFocused || it.hasFocus }
                                 .clickable {
                                     if (!hasRecordAudioPermission) {
                                         permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
@@ -448,14 +459,13 @@ fun VoiceCommandOverlay(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(if (isChipFocused) CyanAccent.copy(alpha = 0.22f) else DarkSurfaceElevated)
+                                    .background(if (isChipFocused) CyanAccent.copy(alpha = 0.28f) else DarkSurfaceElevated)
                                     .border(
-                                        width = if (isChipFocused) 2.dp else 1.dp,
+                                        width = if (isChipFocused) 2.5.dp else 1.dp,
                                         color = if (isChipFocused) Color.White else DarkBorder,
                                         shape = RoundedCornerShape(10.dp)
                                     )
-                                    .focusable()
-                                    .onFocusChanged { isChipFocused = it.isFocused }
+                                    .onFocusChanged { isChipFocused = it.isFocused || it.hasFocus }
                                     .clickable {
                                         onSimulateCommand(commandPhrase)
                                     }

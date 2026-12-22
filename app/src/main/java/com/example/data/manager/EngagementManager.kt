@@ -35,23 +35,23 @@ class EngagementManager(private val context: Context) {
         private const val KEY_RATE_PROMPT_COUNT = "key_rate_prompt_count"
         private const val KEY_SHARE_PROMPT_COUNT = "key_share_prompt_count"
 
-        // Minimum session active time before any prompt can show: 90 seconds (never on app start)
-        private const val MIN_SESSION_ACTIVE_BEFORE_PROMPT_MS = 90_000L
-        // Minimum time since first install before prompts: 3 days
-        private const val MIN_DAYS_SINCE_FIRST_INSTALL_MS = 3L * 24 * 60 * 60 * 1000L
-        // Global quiet cooldown between ANY prompt: 7 days
-        private const val MIN_GLOBAL_COOLDOWN_MS = 7L * 24 * 60 * 60 * 1000L
-        // Specific cooldown after rating dismissal: 10 days
-        private const val MIN_RATE_COOLDOWN_MS = 10L * 24 * 60 * 60 * 1000L
-        // Specific cooldown after share dismissal: 14 days
-        private const val MIN_SHARE_COOLDOWN_MS = 14L * 24 * 60 * 60 * 1000L
-        // Minimum active usage before rating: 5 minutes
-        private const val MIN_ACTIVE_TIME_FOR_RATE_MS = 5L * 60 * 1000L
-        // Minimum active usage before sharing: 10 minutes
-        private const val MIN_ACTIVE_TIME_FOR_SHARE_MS = 10L * 60 * 1000L
-        // Lifetime frequency caps
-        private const val MAX_RATE_PROMPT_COUNT = 2
-        private const val MAX_SHARE_PROMPT_COUNT = 2
+        // Minimum session active time before any auto-prompt can show: 10 minutes (never on app start)
+        private const val MIN_SESSION_ACTIVE_BEFORE_PROMPT_MS = 10L * 60 * 1000L
+        // Minimum time since first install before auto-prompts: 14 days
+        private const val MIN_DAYS_SINCE_FIRST_INSTALL_MS = 14L * 24 * 60 * 60 * 1000L
+        // Global quiet cooldown between ANY auto-prompts: 30 days
+        private const val MIN_GLOBAL_COOLDOWN_MS = 30L * 24 * 60 * 60 * 1000L
+        // Specific cooldown after rating dismissal: 45 days
+        private const val MIN_RATE_COOLDOWN_MS = 45L * 24 * 60 * 60 * 1000L
+        // Specific cooldown after share dismissal: 60 days
+        private const val MIN_SHARE_COOLDOWN_MS = 60L * 24 * 60 * 60 * 1000L
+        // Minimum active usage before rating auto-prompt: 30 minutes
+        private const val MIN_ACTIVE_TIME_FOR_RATE_MS = 30L * 60 * 1000L
+        // Minimum active usage before sharing auto-prompt: 60 minutes
+        private const val MIN_ACTIVE_TIME_FOR_SHARE_MS = 60L * 60 * 1000L
+        // Strict lifetime frequency caps (at most once each automatically)
+        private const val MAX_RATE_PROMPT_COUNT = 1
+        private const val MAX_SHARE_PROMPT_COUNT = 1
     }
 
     fun recordAppLaunch() {
@@ -125,23 +125,23 @@ class EngagementManager(private val context: Context) {
         // 4. Remote app update check (only if non-dismissed newer version)
         val availableRemoteVersion = prefs.getInt("remote_latest_version", currentVersionCode)
         val dismissedVersion = prefs.getInt(KEY_DISMISSED_VERSION, 0)
-        if (availableRemoteVersion > currentVersionCode && dismissedVersion < availableRemoteVersion && launches >= 3) {
+        if (availableRemoteVersion > currentVersionCode && dismissedVersion < availableRemoteVersion && launches >= 5) {
             return PromptType.UPDATE
         }
 
-        // 5. Rate App check (requires proven engagement: 4+ launches, 5+ min active, 6+ interactions, max 2 lifetime prompts)
+        // 5. Rate App check (ultra-low frequency: 10+ launches, 30+ min active, 20+ interactions, max 1 auto-prompt)
         if (!ratedOrOptedOut && rateCount < MAX_RATE_PROMPT_COUNT) {
-            if (launches >= 4 && activeMs >= MIN_ACTIVE_TIME_FOR_RATE_MS && interactions >= 6) {
+            if (launches >= 10 && activeMs >= MIN_ACTIVE_TIME_FOR_RATE_MS && interactions >= 20) {
                 if (lastPrompt == 0L || (now - lastPrompt) >= MIN_RATE_COOLDOWN_MS) {
                     return PromptType.RATE
                 }
             }
         }
 
-        // 6. Gentle Share suggestion (requires sustained loyalty: 6+ launches, 10+ min active, 10+ interactions, max 2 lifetime prompts)
+        // 6. Gentle Share suggestion (ultra-low frequency: 15+ launches, 60+ min active, 30+ interactions, max 1 auto-prompt)
         val lastSharePrompt = prefs.getLong(KEY_LAST_SHARE_PROMPT, 0L)
-        if (shareCount < MAX_SHARE_PROMPT_COUNT && (now - lastSharePrompt) >= MIN_SHARE_COOLDOWN_MS) {
-            if (launches >= 6 && activeMs >= MIN_ACTIVE_TIME_FOR_SHARE_MS && interactions >= 10) {
+        if (shareCount < MAX_SHARE_PROMPT_COUNT && (lastSharePrompt == 0L || (now - lastSharePrompt) >= MIN_SHARE_COOLDOWN_MS)) {
+            if (launches >= 15 && activeMs >= MIN_ACTIVE_TIME_FOR_SHARE_MS && interactions >= 30) {
                 return PromptType.SHARE
             }
         }
@@ -190,6 +190,7 @@ class EngagementManager(private val context: Context) {
 
     fun onShareApp() {
         prefs.edit()
+            .putInt(KEY_SHARE_PROMPT_COUNT, MAX_SHARE_PROMPT_COUNT)
             .putLong(KEY_LAST_SHARE_PROMPT, System.currentTimeMillis())
             .putLong(KEY_LAST_PROMPT_TIME, System.currentTimeMillis())
             .apply()
@@ -225,7 +226,13 @@ class EngagementManager(private val context: Context) {
             .apply()
     }
 
-    fun onUpdateApp() {
+    fun onUpdateApp(versionCode: Int = 0) {
+        prefs.edit()
+            .apply {
+                if (versionCode > 0) putInt(KEY_DISMISSED_VERSION, versionCode)
+                putLong(KEY_LAST_PROMPT_TIME, System.currentTimeMillis())
+            }
+            .apply()
         val packageName = context.packageName
         try {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName")).apply {

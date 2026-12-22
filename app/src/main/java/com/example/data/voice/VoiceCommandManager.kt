@@ -30,6 +30,11 @@ class VoiceCommandManager(private val context: Context) {
         // Ensure running on main thread
         mainHandler.post {
             try {
+                if (!isAvailable()) {
+                    isListening = false
+                    onStateChange(VoiceState.Error(R.string.voice_status_not_available))
+                    return@post
+                }
                 if (speechRecognizer == null) {
                     speechRecognizer = SpeechRecognizer.createSpeechRecognizer(context)
                 }
