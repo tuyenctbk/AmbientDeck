@@ -273,4 +273,16 @@
     <string name="tv_press_ok_to_open_settings">Stiskněte [OK] pro nastavení</string>
     <string name="tv_focused_badge">TV VÝBĚR</string>
     <string name="tv_dpad_hint">[OK] Detail</string>
+
+    <!-- Google Play In-App Updates -->
+    <string name="in_app_update_available_title">Je dostupná aktualizace</string>
+    <string name="in_app_update_available_desc">Na Google Play je připravena novější verze.</string>
+    <string name="in_app_update_btn_update">Aktualizovat</string>
+    <string name="in_app_update_downloading">Stahování aktualizace…</string>
+    <string name="in_app_update_downloading_progress">Stahování aktualizace (%1$d%%)…</string>
+    <string name="in_app_update_ready_title">Aktualizace je připravena k instalaci</string>
+    <string name="in_app_update_ready_desc">Restartujte aplikaci pro dokončení aktualizace.</string>
+    <string name="in_app_update_btn_restart">Restartovat</string>
+    <string name="in_app_update_btn_dismiss">Zavřít</string>
+    <string name="in_app_update_installing">Instalace aktualizace…</string>
 </resources>
